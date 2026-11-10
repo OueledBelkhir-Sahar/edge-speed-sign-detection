@@ -1,0 +1,14 @@
+# Données et sorties d'entraînement (trop lourdes pour Git)
+training/dataset/
+training/runs/
+
+# Modèle de départ (re-téléchargeable)
+training/base/*.pt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Le modèle final, lui, on le garde
+!models/best.pt

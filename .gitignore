@@ -1,14 +1,18 @@
-# Données et sorties d'entraînement (trop lourdes pour Git)
-training/dataset/
-training/runs/
+# Dataset : images non versionnees, on garde la config
+training/dataset/*
+!training/dataset/data.yaml
 
-# Modèle de départ (re-téléchargeable)
-training/base/*.pt
+# Sorties d'entrainement : on garde metriques et courbes, pas les poids
+training/runs/**/weights/
+training/runs/**/*.jpg
 
-# Python
+# Modeles : modele de depart et modele final
+*.pt
+!training/base/yolo26n.pt
+!models/best.pt
+
+# Python / IDE
 __pycache__/
 *.pyc
 .venv/
-
-# Le modèle final, lui, on le garde
-!models/best.pt
+.idea/

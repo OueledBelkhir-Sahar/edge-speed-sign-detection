@@ -16,3 +16,6 @@ __pycache__/
 *.pyc
 .venv/
 .idea/
+# Local environment files and IDE settings
+.env
+.idea/

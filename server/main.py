@@ -1,9 +1,13 @@
+import base64
+import binascii
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import cv2
+import numpy as np
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from ultralytics import YOLO
 
 load_dotenv()
@@ -12,12 +16,34 @@ BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = os.getenv("MODEL_PATH", str(BASE_DIR.parent / "models" / "best.pt"))
 CONF_THRESHOLD = float(os.getenv("CONF_THRESHOLD", 0.5))
 IMG_SIZE = int(os.getenv("IMG_SIZE", 640))
-
+MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", 10 * 1024 * 1024))  # 10 MB
 state: dict = {}  # holds the model, loaded once at startup
 
+def decode_base64(b64: str) -> bytes:
+    """Decode base64, with or without a 'data:image/jpeg;base64,' prefix."""
+    if "," in b64 and b64.lstrip().startswith("data:"):
+        b64 = b64.split(",", 1)[1]
+    try:
+        #validate=True, un caractère interdit provoque une erreur, au lieu d’être ignoré en silence.
+        return base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="Invalid base64")
+
+
+def decode_image(data: bytes) -> np.ndarray:
+    """Turn JPEG/PNG bytes into an OpenCV (BGR) image."""
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image too large")
+    #(np.frombuffer(data, dtype=np.uint8): Transforme les octets en tableau NumPy à une dimension, un octet par case (uint8 = entier de 0 à 255).
+    #cv2.imdecode(..., cv2.IMREAD_COLOR) : Décompresse le JPEG ou PNG en image couleur : un tableau hauteur × largeur × 3.
+    img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise HTTPException(status_code=400, detail="Unreadable image")
+    return img
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    #Teste que le fichier du modèle existe.
     if not Path(MODEL_PATH).exists():
         raise RuntimeError(f"Model not found: {MODEL_PATH}")
     state["model"] = YOLO(MODEL_PATH)

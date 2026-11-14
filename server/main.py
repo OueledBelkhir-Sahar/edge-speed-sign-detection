@@ -1,6 +1,7 @@
 import base64
 import binascii
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import cv2
 import numpy as np
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 from ultralytics import YOLO
 
 load_dotenv()
@@ -17,6 +19,8 @@ MODEL_PATH = os.getenv("MODEL_PATH", str(BASE_DIR.parent / "models" / "best.pt")
 CONF_THRESHOLD = float(os.getenv("CONF_THRESHOLD", 0.5))
 IMG_SIZE = int(os.getenv("IMG_SIZE", 640))
 MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", 10 * 1024 * 1024))  # 10 MB
+
+
 state: dict = {}  # holds the model, loaded once at startup
 
 def decode_base64(b64: str) -> bytes:
@@ -40,6 +44,62 @@ def decode_image(data: bytes) -> np.ndarray:
     if img is None:
         raise HTTPException(status_code=400, detail="Unreadable image")
     return img
+
+
+class ImageRequest(BaseModel):
+    #Un champ texte. Les trois points ... signifient obligatoire
+    image: str = Field(..., description="Base64-encoded image (JPEG/PNG)")
+    #ge=0 (greater or equal) et le=1 (less or equal)
+    conf: float | None = Field(None, ge=0, le=1, description="Confidence threshold (optional)")
+
+
+class DetectedObject(BaseModel):
+    class_id: int
+    class_name: str
+    confidence: float
+    bbox: list[float] = Field(..., description="[x1, y1, x2, y2] in pixels")
+
+#La réponse complète
+class DetectionResponse(BaseModel):
+    objects: list[DetectedObject]
+    count: int
+    image_size: list[int] = Field(..., description="[width, height]")
+    processing_time: float = Field(..., description="Inference time in seconds")
+
+
+
+def run_detection(img: np.ndarray, conf: float | None) -> DetectionResponse:   # ← AJOUTE ICI
+    """Run YOLO on an image and format the result."""
+    model = state["model"]
+    start = time.perf_counter()
+    result = model.predict(
+        img,
+        conf=conf if conf is not None else CONF_THRESHOLD,
+        imgsz=IMG_SIZE,
+        verbose=False,
+    )[0] #predict renvoie une liste de résultats (un par image). On n’a envoyé qu’une image, donc on prend le premier.
+    elapsed = time.perf_counter() - start
+
+    objects = []
+    for box in result.boxes:
+        cls_id = int(box.cls[0])
+        objects.append(
+            DetectedObject(
+                class_id=cls_id,
+                class_name=model.names[cls_id],
+                confidence=round(float(box.conf[0]), 3),
+                bbox=[round(v, 1) for v in box.xyxy[0].tolist()],
+            )
+        )
+
+    height, width = img.shape[:2]
+    return DetectionResponse(
+        objects=objects,
+        count=len(objects),
+        image_size=[width, height],
+        processing_time=round(elapsed, 4),
+    )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -75,3 +135,9 @@ def health():
         "classes": list(model.names.values()) if model else [],
         "conf_threshold": CONF_THRESHOLD,
     }
+
+
+@app.post("/detect", response_model=DetectionResponse)
+def detect_objects(request: ImageRequest):
+    img = decode_image(decode_base64(request.image))
+    return run_detection(img, request.conf)

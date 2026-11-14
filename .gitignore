@@ -19,3 +19,5 @@ __pycache__/
 # Local environment files and IDE settings
 .env
 .idea/
+
+server/result*.jpg

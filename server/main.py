@@ -8,7 +8,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from ultralytics import YOLO
 
@@ -141,3 +141,9 @@ def health():
 def detect_objects(request: ImageRequest):
     img = decode_image(decode_base64(request.image))
     return run_detection(img, request.conf)
+
+
+@app.post("/upload", response_model=DetectionResponse)
+def detect_upload(file: UploadFile = File(...), conf: float | None = None):
+    img = decode_image(file.file.read())
+    return run_detection(img, conf)

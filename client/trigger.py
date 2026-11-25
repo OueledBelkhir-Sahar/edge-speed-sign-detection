@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-
+#isole la couleur rouge
 def red_mask(frame):
     """Renvoie une image noir et blanc : blanc là où il y a du rouge."""
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
@@ -20,7 +20,7 @@ def find_candidates(frame, min_area=400, min_circularity=0.6):
     boxes = []
     for c in contours:
         area = cv2.contourArea(c)
-        perimeter = cv2.arcLength(c, True)
+        perimeter = cv2.arcLength(c, True) #calcule la longueur total du bord du conteur • (True précise que la forme est bien fermée sur elle-même).
         if area < min_area or perimeter == 0:
             continue
         circularity = 4 * np.pi * area / (perimeter * perimeter)

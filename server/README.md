@@ -7,10 +7,9 @@ Construite avec FastAPI.
 ## Fonctionnalités
 
 - Charge le modèle entraîné (`models/best.pt`) une seule fois au démarrage
-- `POST /detect` : image envoyée en base64 dans un corps JSON
-- `POST /upload` : image envoyée comme fichier (pratique depuis la page `/docs`)
+- `POST /upload` : image envoyée comme fichier (multipart), utilisable depuis la page `/docs`
 - Renvoie la classe, la confiance et la boîte englobante de chaque détection, ainsi que le temps d'inférence
-- Codes d'erreur explicites pour les images invalides ou trop volumineuses
+- Seuil de confiance réglable à chaque requête (`?conf=`)
 
 ## Prérequis
 
@@ -26,28 +25,19 @@ cd server
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env
 ```
 
-## Configuration
-
-Les réglages sont lus dans le fichier `.env` (tous facultatifs) :
-
-| Variable | Valeur par défaut | Description |
-|---|---|---|
-| `MODEL_PATH` | `../models/best.pt` | Chemin des poids YOLO |
-| `CONF_THRESHOLD` | `0.5` | Confiance minimale pour conserver une détection |
-| `IMG_SIZE` | `640` | Taille de l'image utilisée pour l'inférence |
-| `MAX_IMAGE_BYTES` | `10485760` | Taille maximale d'image acceptée (10 Mo) |
-
 ## Lancement
+
+Le serveur doit être lancé **depuis le dossier `server/`**, car le chemin du modèle
+(`../models/best.pt`) est relatif à ce dossier.
 
 ```powershell
 uvicorn main:app --reload
 ```
 
-Pour accepter les requêtes d'autres appareils du réseau (par exemple un montage avec une
-ESP32-CAM), ajoute `--host 0.0.0.0` et autorise le port 8000 dans le pare-feu.
+Pour accepter les requêtes d'autres appareils du réseau (par exemple une ESP32-CAM),
+ajoute `--host 0.0.0.0` et autorise le port 8000 dans le pare-feu.
 
 Documentation interactive : <http://localhost:8000/docs>
 
@@ -55,17 +45,15 @@ Documentation interactive : <http://localhost:8000/docs>
 
 | Méthode | Route | Description |
 |---|---|---|
-| GET | `/` | Message de bienvenue |
-| GET | `/health` | État du serveur, chemin du modèle et noms des classes |
-| POST | `/detect` | Détecte les objets dans une image en base64 (corps JSON) |
-| POST | `/upload` | Détecte les objets dans un fichier envoyé (`?conf=` facultatif) |
+| GET | `/health` | État du serveur et noms des classes du modèle |
+| POST | `/upload` | Détecte les objets dans une image envoyée (`?conf=` facultatif) |
 
-### Exemple : `POST /detect`
+### Exemple : `POST /upload`
 
-Requête :
+Requête (multipart, champ `file`) :
 
-```json
-{ "image": "<chaîne base64>", "conf": 0.4 }
+```powershell
+curl.exe -X POST "http://localhost:8000/upload?conf=0.4" -F "file=@chemin\vers\image.jpg"
 ```
 
 Réponse (exemple) :
@@ -86,27 +74,27 @@ Réponse (exemple) :
 }
 ```
 
-`bbox` vaut `[x1, y1, x2, y2]` en pixels (coin haut-gauche et coin bas-droit).
-`conf` est facultatif (entre 0 et 1) et remplace `CONF_THRESHOLD`.
+- `bbox` vaut `[x1, y1, x2, y2]` en pixels (coin haut-gauche et coin bas-droit).
+- `image_size` vaut `[largeur, hauteur]`.
+- `processing_time` est la durée de l'inférence, en secondes.
+- `conf` est facultatif et remplace le seuil par défaut (`0.5`).
 
 ### Codes d'erreur
 
 | Code | Signification |
 |---|---|
-| 400 | Base64 invalide ou image illisible |
-| 413 | Image plus grande que `MAX_IMAGE_BYTES` |
-| 422 | Corps de requête invalide (champ manquant, `conf` hors limites) |
+| 400 | Fichier reçu illisible (ce n'est pas une image valide) |
+| 422 | Requête invalide (fichier manquant, `conf` qui n'est pas un nombre) |
 
-## Client de test
+## Test du serveur
 
-```powershell
-python client.py chemin\vers\image.jpg --save resultat.jpg
-python client.py chemin\vers\image.jpg --url http://192.168.1.20:8000 --conf 0.4
-```
+Deux façons simples de tester :
 
-Lance `python client.py -h` pour voir toutes les options.
+- **Depuis le navigateur** : ouvre `/docs`, déplie `POST /upload`, clique sur *Try it out*,
+  choisis une image puis *Execute*.
+- **Avec la webcam** : lance `client/webcam_client.py` (voir le README du dossier `client/`).
 
 ## Remarques
 
 - La première requête est plus lente : le modèle « chauffe ». Les suivantes sont plus rapides.
-- Si rien n'est détecté, essaie un seuil plus bas (`--conf 0.25`).
+- Si rien n'est détecté, essaie un seuil plus bas (`?conf=0.25`).

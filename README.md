@@ -237,25 +237,7 @@ python webcam_client.py
 - L'adresse du serveur est définie par la constante `URL` en haut de `webcam_client.py` (`http://localhost:8000/upload` par défaut). Pour joindre un serveur sur une autre machine, change cette valeur et lance le serveur avec `--host 0.0.0.0`.
 - Le script ouvre la webcam avec `cv2.CAP_DSHOW` (Windows). Sous Linux ou macOS, remplace par `cv2.VideoCapture(0)`.
 
-## Limites connues
 
-- **Feux tricolores** : ce sont les classes les moins bien détectées (AP@50 de 0,90 et 0,83) et elles se confondent entre elles. Les feux sont souvent petits dans l'image.
-- **Panneaux proches** : confusions entre `20`/`30` et `100`/`110`, et `90` plus faible que les autres.
-- **`Speed Limit 10`** : seulement 19 exemples d'entraînement, la classe n'apparaît pas dans les courbes de validation. Ses résultats ne sont pas fiables.
-- **Pré-filtre du client** : il ne réagit qu'au **rouge**. Un feu vert seul ne déclenche donc pas d'envoi.
-- **Biais de position** : les objets du dataset sont presque tous au centre de l'image.
-
-## Pistes d'amélioration
-
-Ces pistes ne sont pas prévues dans le cadre de ce projet :
-
-- Améliorer la détection des feux et de `Speed Limit 10` : ajouter des images et rééquilibrer les classes.
-- Élargir le pré-filtre du client pour qu'il réagisse aussi aux feux verts.
-- Exporter le modèle vers un format plus léger (ONNX, TFLite) pour un éventuel déploiement embarqué.
-
-## État du projet
-
-Projet terminé : entraînement du modèle, serveur d'inférence FastAPI et client webcam sont fonctionnels. Le déploiement embarqué (ESP32-CAM, Edge Impulse) n'a pas été réalisé.
 
 ## Crédits et licence
 

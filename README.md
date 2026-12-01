@@ -13,9 +13,6 @@ Détection de **panneaux de limitation de vitesse, feux tricolores et panneaux s
 - [Utilisation du modèle](#utilisation-du-modèle)
 - [Serveur d'inférence (API)](#serveur-dinférence-api)
 - [Client webcam](#client-webcam)
-- [Limites connues](#limites-connues)
-- [Pistes d'amélioration](#pistes-damélioration)
-- [État du projet](#état-du-projet)
 - [Crédits et licence](#crédits-et-licence)
 
 ## Aperçu

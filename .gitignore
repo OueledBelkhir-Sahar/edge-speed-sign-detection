@@ -1,5 +1,5 @@
 # Dataset : images non versionnees, on garde la config
-training/dataset/*
+#training/dataset/*
 !training/dataset/data.yaml
 
 # Sorties d'entrainement : on garde metriques et courbes, pas les poids
@@ -21,3 +21,4 @@ __pycache__/
 .idea/
 
 server/result*.jpg
+esp32-cam/include/config.hpp
